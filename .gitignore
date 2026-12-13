@@ -13,7 +13,7 @@ Data/products/
 Data/sinex/
 Data/sinex_*/
 Data/network_global5/
-manuscript/build/
+manuscript/
 *.docx
 *.pdf
 .~lock.*#

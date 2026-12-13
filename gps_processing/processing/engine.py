@@ -23,6 +23,8 @@ from gps_processing.processing.estimation import ExtendedKalmanFilter, FilterOpt
 from gps_processing.processing.estimation.quality import QualityOptions
 from gps_processing import gnss
 
+CLOCK_PRIOR_VARIANCE = 1e6     # m^2, receiver clocks after their per-epoch least-squares start (initialise_clocks)
+
 
 class Layout:
     def __init__(self, clocks, troposphere, per_satellite, systems=('G', 'E')):
@@ -75,9 +77,32 @@ class FilterEngine:
                       else np.zeros(len(frame)))
         return coords, delays, relativity
 
+    def initialise_clocks(self, function, groups):
+        """Start the white-noise receiver clocks of this epoch from a least-squares fit to the predicted
+        residuals instead of 0 +- 1e5 m.
+
+        With a 1e10 m^2 prior the Joseph update subtracts terms of that size from millimetre-level
+        ambiguity covariances, so rounding errors of ~1e-6 m^2 entered the filter and the DCM/IPC results
+        changed with the BLAS thread count. Centred on the fit, a 1e6 m^2 prior is still uninformative (its
+        weight is ~1e-7 of the data's), and the rounding error drops to ~1e-10 m^2."""
+        kf, clocks = self.kf, np.asarray(self.layout.all_clocks, int)
+        measured, predicted, h, r, _ = function(kf.x, np.ones(groups))
+        hc = h[:, clocks]
+        observed = np.any(hc != 0, axis=0)
+        if not observed.any():
+            return
+        weight = 1/np.sqrt(np.maximum(np.diag(r), 1e-12))
+        a = hc[:, observed]*weight[:, None]
+        step = np.linalg.lstsq(a, (measured-predicted)*weight, rcond=None)[0]
+        index = clocks[observed]
+        kf.x[index] += step
+        kf.P[index, index] = CLOCK_PRIOR_VARIANCE
+
     def active_states(self, sats):
         """Position, clocks, ZWD and the ambiguity states of ``sats`` (sorted). States of satellites that left
-        the filter are decoupled (cross-covariances zeroed) so the restricted update equals the full one."""
+        the filter are decoupled (cross-covariances zeroed). This is an approximation: in the full update an
+        unobserved ambiguity is still corrected through its correlation with the position, so a satellite that
+        returns without a cycle slip continues with a slightly different state. Off by default."""
         layout = self.layout
         core = list(range(layout.first))+[i for s in layout.clock_of if s != 'G' for i in layout.clock_of[s]]
         amb = [layout.amb(int(s))+j for s in sats for j in range(layout.per_satellite)]
@@ -104,7 +129,7 @@ class FilterEngine:
         kf, last = self.kf, None
         drop = self.selector is not None and getattr(self.selector.options, 'state', 'keep') == 'drop'
         # Restricted (active-state) update: float PPP only; the AR models keep the full update.
-        restrict = getattr(self.config, 'active_states', True) and getattr(model, 'active_states', False)
+        restrict = getattr(self.config, 'active_states', False) and getattr(model, 'active_states', False)
         in_filter = set()
         for epoch, frame in self.data.groupby('epok', sort=True):
             frame = frame.copy()
@@ -138,6 +163,8 @@ class FilterEngine:
                     continue
             tick = time.perf_counter()
             function, groups, classes = model.measurements(self, epoch, frame)
+            if self.layout.all_clocks:
+                self.initialise_clocks(function, groups)
             prior = kf.x.copy()
             # Fading of the position covers dynamic-model errors, so only a kinematic receiver gets it; in
             # static mode it let the solution wander by decimetres (MADR 2023-11-23), while the per-class

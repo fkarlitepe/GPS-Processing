@@ -109,7 +109,6 @@ Yöntem karşılaştırmaları `comparison/`, FCB kestirimi `fcb/` alt klasörü
 | `experiments/` | Makale deneylerinin betikleri |
 | `tests/` | Birim testleri |
 | `docs/` | Yöntem belgeleri |
-| `manuscript/` | Makale kaynakları ve derleme betiği; çıktı belgeler git'e eklenmez |
 | `Data/` | Örnek veri ve yerel deney verileri |
 | `archive/v1_2023/` | 2023'teki ilk sürümün özgün betikleri; değiştirilmeden saklanır, yazılım bunları kullanmaz |
 

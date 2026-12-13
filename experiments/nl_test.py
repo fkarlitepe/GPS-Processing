@@ -6,6 +6,7 @@ import json
 import sys
 from dataclasses import replace
 from experiments import common
+from gps_processing.io import osb_products
 from gps_processing.processing.diagnostics import run_nl_diagnostic
 
 
@@ -18,6 +19,8 @@ def main(rinex=None, systems=('G', 'E')):
     for name, config in sets.items():
         config = replace(config, output=str(out), systems=systems, **({'rinex': rinex} if rinex else {}))
         variants = {'all models': {}, 'without new models': dict(common.V28_MODELS)}
+        # The negative control mixes centres on purpose, so the same-centre header check is bypassed for it only.
+        osb_products.CHECK_SAME_CENTRE = '+' not in name
         result = run_nl_diagnostic(config, variants)
         report[name] = result
         print(name, {k: {x: v.get(x) for x in ('samples', 'median_abs_fraction', 'within_010', 'within_015')}

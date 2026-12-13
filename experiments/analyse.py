@@ -18,7 +18,7 @@ OUT = ROOT/'results'/'experiments'
 FIG = OUT/'figures'
 FIG.mkdir(parents=True, exist_ok=True)
 plt.rcParams.update({'font.family': 'serif', 'font.size': 9, 'axes.grid': True, 'grid.alpha': 0.3,
-                     'figure.dpi': 150, 'savefig.dpi': 300, 'savefig.bbox': 'tight'})
+                     'figure.dpi': 150, 'savefig.dpi': 600, 'savefig.bbox': 'tight'})
 COLORS = {'FCB-batch': '#1f77b4', 'FCB-ekf': '#ff7f0e', 'FCB-ekf_ml': '#2ca02c', 'PPP': '#4d4d4d', 'PPP-AR/SDBS': '#1f77b4', 'PPP-AR/DCM': '#d62728', 'PPP-AR/IPC': '#2ca02c'}
 
 
@@ -146,7 +146,10 @@ def plot_sessions(grid, names, labels, path, ref, column='horizontal'):
 def nl_products():
     """Histograms and table of the narrow-lane product test (Section 2.8) for each product set."""
     runs = {}
-    for f in sorted((OUT/'nl_test').glob('*/nl_diagnostic/summary.json')):
+    named = OUT/'nl_test'/'summary.json'          # written by experiments/nl_test.py with the set names
+    if named.exists():
+        runs = {k: r['variants'] for k, r in json.loads(named.read_text()).items()}
+    for f in [] if runs else sorted((OUT/'nl_test').glob('*/nl_diagnostic/summary.json')):
         r = json.loads(f.read_text())
         name = Path(r['ar_products']).parent.name
         runs['GRG OSB + GFZ orbit/clock' if name == 'mixed_test' else name] = r['variants']
@@ -190,6 +193,13 @@ def main(grid):
         tests = pd.concat([paired_tests(metrics, f'{c} PPP', [f'{c} {t}' for t in ('PPP-AR/SDBS', 'PPP-AR/DCM', 'PPP-AR/IPC')], m)
                            .assign(metric=m) for m in ('convergence_min', 'rms_h_cm') for c in metrics.centre.unique()])
         tests.to_csv(OUT/grid/'tests.csv', index=False)
+        # User models against each other (DCM and IPC minus SDBS) for the consistent product sets
+        metrics['rms_u_cm'] = 100*metrics.rms_u
+        models = pd.concat([paired_tests(metrics, f'{c} PPP-AR/SDBS', [f'{c} PPP-AR/DCM', f'{c} PPP-AR/IPC'], m)
+                            .assign(metric=m, centre=c)
+                            for m in ('convergence_min', 'ttff_min', 'fix_rate', 'wrong_fix_rate', 'rms_h_cm', 'rms_u_cm')
+                            for c in ('COD', 'GRG', 'WUM')])
+        models.to_csv(OUT/grid/'tests_models.csv', index=False)
         best = 'COD'
         plot_timeseries(grid, [f'{best} {t}' for t in ('PPP', 'PPP-AR/SDBS', 'PPP-AR/DCM', 'PPP-AR/IPC')],
                         ['Float PPP', 'PPP-AR SDBS', 'PPP-AR DCM', 'PPP-AR IPC'], FIG/'products_timeseries_cod.png', ref)

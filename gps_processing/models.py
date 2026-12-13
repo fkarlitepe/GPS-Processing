@@ -136,7 +136,7 @@ class ProcessingConfig:
     selection_seed: int = 0
     selection_warm_start: bool = False    # FIBO-GNSS: previous subset as an extra candidate
     selection_state: str = 'keep'     # keep: unselected ambiguities stay in the filter; drop: removed (reset on return)
-    active_states: bool = True        # filter update restricted to the states of the satellites in the filter
+    active_states: bool = False       # update restricted to the satellites in the filter (faster; approximate, see engine)
 
     reference_xyz: tuple = None
     hold_coordinates: bool = False    # position held at reference_xyz (NL diagnostics, network stations)

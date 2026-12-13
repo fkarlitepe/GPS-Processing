@@ -91,7 +91,6 @@ def run(grid, jobs, workers=4):
         STATE[centre] = prepare_centre(centre)
     tasks = [(name, centre, config, start) for name, centre, config in jobs
              for start in [None]+[k*common.SESSION for k in range(int(86400//common.SESSION))]]
-    os.environ.setdefault('OMP_NUM_THREADS', '1')
     rows, done = [], 0
     with multiprocessing.get_context('fork').Pool(workers) as pool:
         for row, positions in pool.imap_unordered(solve, tasks):

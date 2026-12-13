@@ -57,6 +57,9 @@ def satellite_clock_m(observations):
     return C*1e-6*observations.dt_sat.to_numpy(float)
 
 
+CHECK_SAME_CENTRE = True   # set False only for deliberate mixed-product tests (experiments/nl_test.py)
+
+
 class OSBProducts:
     """Same interface as io.ar_products.ARProducts: ``meta`` and ``apply(observations)``."""
 
@@ -65,7 +68,7 @@ class OSBProducts:
         self.groups = {key: (g.start.to_numpy(), g.end.to_numpy(), g.m.to_numpy())
                        for key, g in self.frame.groupby(['sat', 'obs'])}
         name = Path(path).name
-        if clock_file and len(name) > 9 and len(Path(clock_file).name) > 9 and name[:3] != Path(clock_file).name[:3]:
+        if CHECK_SAME_CENTRE and clock_file and len(name) > 9 and len(Path(clock_file).name) > 9 and name[:3] != Path(clock_file).name[:3]:
             raise ValueError(f'OSB product {name} and clock file {Path(clock_file).name} come from different '
                              'analysis centres; phase biases are only valid with their own clocks.')
         self.meta = dict(schema='bias-sinex-osb', method=method, date=date.strftime('%Y-%m-%d'), source=name,
